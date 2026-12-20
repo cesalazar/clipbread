@@ -1,3 +1,4 @@
+const { execFileSync } = require('child_process')
 const clipboardy = require('clipboardy')
 const fs = require('fs')
 const os = require('os')
@@ -10,7 +11,11 @@ const args = argv.splice(2)
 
 const fileExists = (filePath) => fs.existsSync(filePath)
 
-const getClipboard = () => clipboardy.readSync()
+// clipboardy 2 only speaks X11, so go through wl-clipboard on Wayland
+const getClipboard = () =>
+  env.WAYLAND_DISPLAY
+    ? execFileSync('wl-paste', ['--no-newline'], { encoding: 'utf8' })
+    : clipboardy.readSync()
 
 const getConfigFile = (configFileName) => {
   const appConfigPath = `${getOsConfigDir()}/${appName}/${configFileName}`
@@ -34,7 +39,11 @@ const logAndExit = (message, exitCode = 0) => {
   exit(exitCode)
 }
 
-const setClipboard = (value) => clipboardy.writeSync(value)
+// wl-copy stays running to serve the clipboard, so don't wait on its output
+const setClipboard = (value) =>
+  env.WAYLAND_DISPLAY
+    ? execFileSync('wl-copy', { input: value, stdio: ['pipe', 'ignore', 'ignore'] })
+    : clipboardy.writeSync(value)
 
 const setUserConfig = (configFileName) => {
   // TODO: does this work on Windows?
